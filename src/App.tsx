@@ -37,8 +37,15 @@ function DeferredDialog({ open, children }: { open: boolean; children: ReactNode
   return open || wasOpened ? <Suspense fallback={<p role="status" className="fixed bottom-4 right-4 z-50 rounded-xl bg-neutral-800 p-3 text-sm">Abriendo herramienta…</p>}>{children}</Suspense> : null;
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(value => { window.clearTimeout(timer); resolve(value); }, error => { window.clearTimeout(timer); reject(error); });
+  });
+}
+// La app siempre arranca vacía: el trabajo anterior se recupera sólo con «Abrir» (JSON).
 function initialProject(): SavedProject {
-  try { const stored = localStorage.getItem(STORAGE_KEY); if (stored) { const saved = decodeProject(stored); return { ...saved, localLinkId: saved.localLinkId || crypto.randomUUID() }; } } catch { /* An invalid or unavailable saved draft never prevents opening the app. */ }
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* Sin almacenamiento disponible: igual se arranca de cero. */ }
   return { version: 1, localLinkId: crypto.randomUUID(), rawText: '', config: { ...DEFAULT_CONFIG }, library: [], slides: [] };
 }
 export default function App() {
@@ -49,40 +56,33 @@ export default function App() {
   const [busy, setBusy] = useState(false), [importing, setImporting] = useState(false);
   const [previewReady, setPreviewReady] = useState(false);
   const [purgingCache, setPurgingCache] = useState(false);
-  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(true);
   const [previewSession, setPreviewSession] = useState(0);
   const [framingControlsTarget, setFramingControlsTarget] = useState<HTMLDivElement | null>(null);
   const [importProgress, setImportProgress] = useState<FilePreparationProgress | null>(null);
-  const [message, setMessage] = useState(''), [saveStatus, setSaveStatus] = useState('Guardando…');
+  const [message, setMessage] = useState(''), [saveStatus, setSaveStatus] = useState('Sin guardar');
   const [musicName, setMusicName] = useState(''), [musicRevision, setMusicRevision] = useState(0);
   const [linkPermissionNeeded, setLinkPermissionNeeded] = useState(false);
-  const linkedFiles = useRef<LocalFileLinks | null>(null), linkEpoch = useRef(0);
+  const linkedFiles = useRef<LocalFileLinks | null>(null), linkEpoch = useRef(0), importRun = useRef(0);
   const preview = useRef<PreviewHandle>(null), importAbort = useRef<AbortController | null>(null);
   const urls = useRef(new Set<string>());
   const { config, rawText, slides, library } = project;
-  const latestProject = useRef(project); latestProject.current = project;
   const reconnect = library.filter(photo => !photo.previewUrl).length;
   const connectedCount = library.length - reconnect;
   const selectedCount = slides.reduce((sum, slide) => sum + slide.photos.length, 0);
   const totalDuration = sequenceDuration(slides, config);
-  useEffect(() => {
-    setSaveStatus('Guardando…');
-    const timer = window.setTimeout(() => {
-      try { localStorage.setItem(STORAGE_KEY,serializeProject(project)); setSaveStatus('Guardado en este navegador'); }
-      catch { setSaveStatus('No se pudo guardar automáticamente. Descargá el proyecto JSON.'); }
-    },600);
-    return () => window.clearTimeout(timer);
-  }, [project]);
-  useEffect(() => {
-    const flush = () => {
-      try { localStorage.setItem(STORAGE_KEY, serializeProject(latestProject.current)); }
-      catch { /* The regular autosave reports storage failures while the page is open. */ }
-    };
-    window.addEventListener('pagehide', flush);
-    return () => window.removeEventListener('pagehide', flush);
-  }, []);
+  const savedSnapshot = useRef('');
+  useEffect(() => { setSaveStatus(serializeProject(project) === savedSnapshot.current ? 'Guardado' : 'Sin guardar'); }, [project]);
+  const markSaved = (value: SavedProject) => { savedSnapshot.current = serializeProject(value); setSaveStatus('Guardado'); };
   useEffect(() => () => { importAbort.current?.abort(); urls.current.forEach(url => URL.revokeObjectURL(url)); audioEngine.stop(); }, []);
   const notify = (value: string) => setMessage(value);
+  // Corta cualquier carga en curso (también la reconexión automática) y libera la pantalla.
+  const cancelImport = (notice?: string) => {
+    importRun.current++; linkEpoch.current++;
+    importAbort.current?.abort(); importAbort.current = null;
+    setImporting(false); setImportProgress(null);
+    if (notice) notify(notice);
+  };
   const changeConfig = (newConfig: SequenceConfig) => setProject(prev => updateProjectConfig(prev, newConfig));
   const changePhotoFraming = useCallback((slideIndex: number, photoIndex: number, framing: PhotoFraming) => {
     setProject(prev => updatePhotoFraming(prev, slideIndex, photoIndex, framing));
@@ -99,7 +99,8 @@ export default function App() {
     await importLocalPhotos(files, fromFolder);
   };
   const importLocalPhotos = async (files: File[], fromFolder: boolean, handles?: Map<string, PhotoLink['handle']>, restoring = false) => {
-    setImporting(true); setImportProgress(null); setMessage(''); importAbort.current = new AbortController();
+    if (!restoring) importRun.current++;
+    setImporting(true); setImportProgress(null); setMessage(''); const controller = new AbortController(); importAbort.current = controller;
     try {
       const requested = fromFolder && rawText.trim() && !reconnect ? parseClientSelectionText(rawText, {
         localBasePath: config.localBasePath, prefix: config.filenamePrefix, padding: config.filenamePadding,
@@ -113,7 +114,7 @@ export default function App() {
       ].filter(Boolean).join('. ') + '. No se cargó ninguna imagen; el montaje anterior se conserva.');
       const candidates = filtered ? filtered.files : fromFolder && reconnect ? reconnectPhotoFiles(files, library) : files;
       if (!candidates.length) throw new Error('Esta carpeta no contiene las fotos del proyecto. Elegí su carpeta original.');
-      const imported = await importPhotos(candidates,config,importAbort.current.signal,setImportProgress);
+      const imported = await importPhotos(candidates,config,controller.signal,setImportProgress);
       const result = reconnectPhotos(library, imported, config.localBasePath);
       const merged = new Map(result.library.map(photo => [photo.id, photo]));
       const previousPhotos = new Map(library.map(photo => [photo.id, photo]));
@@ -151,14 +152,14 @@ export default function App() {
         : filtered
           ? `Se cargaron ${imported.length} de ${filtered.total} fotos de la carpeta. ` + (createMontage ? 'Selección aplicada; el montaje está listo.' : 'Aplicá la selección para actualizar el montaje.') + pendingNotice
           : imported.length + (createMontage ? ' fotos conectadas. El montaje ya está listo: tocá Reproducir.' : ' fotos conectadas. Aplicá la selección o usá todas.') + pendingNotice) + linkWarning);
-    } catch (error) { notify(error instanceof Error ? error.message : 'No se pudieron cargar las fotos.'); }
-    finally { if (!restoring) setImporting(false); setImportProgress(null); importAbort.current = null; }
+    } catch (error) { if (!controller.signal.aborted) notify(error instanceof Error ? error.message : 'No se pudieron cargar las fotos.'); }
+    finally { if (controller.signal.aborted) return; if (!restoring) setImporting(false); setImportProgress(null); importAbort.current = null; }
   };
   const pickPhotos = async (folder: boolean) => {
     if (importing || busy) return;
     linkEpoch.current++;
     try {
-      const items = await chooseLocalPhotos(folder, () => { setImporting(true); setImportProgress(null); setMessage(''); });
+      const items = await chooseLocalPhotos(folder, () => { importRun.current++; setImporting(true); setImportProgress(null); setMessage(''); });
       if (items.length) await importLocalPhotos(items.map(item => item.file), folder, new Map(items.map(item => [photoFileInfo(item.file).id, item.handle])));
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) notify(error instanceof Error ? error.message : 'No se pudo abrir la carpeta.'); }
     finally { setImporting(false); }
@@ -222,8 +223,7 @@ export default function App() {
       if (file.size > 2000000) throw new Error('El archivo de proyecto es demasiado grande.');
       const restored = decodeProject(await file.text());
       restored.localLinkId ||= crypto.randomUUID(); linkEpoch.current++; linkedFiles.current = null; setLinkPermissionNeeded(false);
-      try { localStorage.setItem(STORAGE_KEY, serializeProject(restored)); }
-      catch { setSaveStatus('No se pudo guardar automáticamente. Descargá el proyecto JSON.'); }
+      markSaved(restored);
       urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current.clear();
       audioEngine.clearTrack(); setMusicName(''); setMusicRevision(value => value + 1);
       setPreviewReady(false); setPreviewSession(value => value + 1); setEditorSection(1);
@@ -236,6 +236,7 @@ export default function App() {
     await loadMusicFile(file);
   };
   const loadMusicFile = async (file: File, handle?: PhotoLink['handle'], restoring = false) => {
+    if (!restoring) importRun.current++;
     setImporting(true); setImportProgress(null);
     try {
       const fingerprint = await audioEngine.loadTrack(file);
@@ -266,13 +267,15 @@ export default function App() {
   const restoreLocalFiles = async (signal?: AbortSignal) => {
     if (!project.localLinkId || !supportsLocalLinks()) return;
     const epoch = linkEpoch.current;
+    let run = -1;
     try {
-      const links = await readLocalLinks(project.localLinkId);
+      const links = await withTimeout(readLocalLinks(project.localLinkId), 8000);
       if (signal?.aborted || epoch !== linkEpoch.current) return;
       linkedFiles.current = links; setLinkPermissionNeeded(false);
-      if (!links) return;
+      if (!links || !library.some(photo => !photo.previewUrl)) return;
+      run = ++importRun.current;
       setImporting(true); setImportProgress(null);
-      const result = await reconnectLocalLinks(links, library, config.musicFingerprint);
+      const result = await withTimeout(reconnectLocalLinks(links, library, config.musicFingerprint), 20000);
       if (signal?.aborted || epoch !== linkEpoch.current) return;
       setLinkPermissionNeeded(result.permissionNeeded);
       if (result.files.length) await importLocalPhotos(result.files, true, undefined, true);
@@ -280,8 +283,9 @@ export default function App() {
       if (result.music && !audioEngine.getTrack()) await loadMusicFile(result.music, undefined, true);
       if (result.unavailable.length) notify('No se encontraron los originales vinculados: ' + result.unavailable.slice(0,3).join(', ') + '. Elegí su nueva ubicación.');
       else if (result.permissionNeeded) notify('Chrome necesita renovar el permiso. Tocá «Reconectar originales»; no hace falta volver a elegirlos.');
-    } catch { if (!signal?.aborted) notify('No se pudo recuperar el acceso guardado. Elegí los originales una vez para volver a vincularlos.'); }
-    finally { if (!signal?.aborted && epoch === linkEpoch.current) setImporting(false); }
+    } catch { if (!signal?.aborted && epoch === linkEpoch.current) notify('No se pudieron recuperar los originales automáticamente. Elegí las fotos o su carpeta para volver a vincularlas.'); }
+    // Siempre libera la pantalla de carga que abrió esta reconexión, aunque se haya cancelado o interrumpido.
+    finally { if (run !== -1 && run === importRun.current) { setImporting(false); setImportProgress(null); } }
   };
   const restoreAction = useRef(restoreLocalFiles); restoreAction.current = restoreLocalFiles;
   useEffect(() => {
@@ -302,17 +306,17 @@ export default function App() {
   };
   const newProject = (name: string) => {
     const trimmedName = name.trim();
-    if (!trimmedName || trimmedName.length > 120 || busy || importing) return;
+    if (!trimmedName || trimmedName.length > 120 || busy) return;
+    if (importing) cancelImport();
     const backedUp = library.length > 0 || slides.length > 0;
     if (backedUp) downloadBlob(new Blob([serializeProject(project)], { type:'application/json' }), (config.name || 'AutoReel') + '_respaldo.autoreel.json');
     urls.current.forEach(url => URL.revokeObjectURL(url)); urls.current.clear();
     audioEngine.clearTrack(); setMusicName(''); setMusicRevision(value => value + 1);
     linkEpoch.current++; linkedFiles.current = null; setLinkPermissionNeeded(false);
     const fresh: SavedProject = { version:1, localLinkId: crypto.randomUUID(), rawText:'', config:{ ...DEFAULT_CONFIG, name: trimmedName }, library:[], slides:[] };
+    markSaved(fresh);
     setPreviewReady(false); setPreviewSession(value => value + 1);
     setProject(fresh); setTab('editor'); setEditorSection(1); setNewProjectOpen(false);
-    try { localStorage.setItem(STORAGE_KEY, serializeProject(fresh)); setSaveStatus('Guardado en este navegador'); }
-    catch { setSaveStatus('No se pudo guardar automáticamente. Descargá el proyecto JSON.'); }
     notify('Proyecto «' + trimmedName + '» creado. Cargá sus fotos.' + (backedUp ? ' Se descargó el respaldo JSON del proyecto anterior.' : ''));
   };
   const purgeCache = async () => {
@@ -327,15 +331,16 @@ export default function App() {
   return <div className="app-shell bg-neutral-950 text-neutral-100">
     <Navbar currentTab={tab} onTabChange={setTab} onOpenPremiereModal={() => !busy && !importing && setPremiereOpen(true)} onOpenExportModal={() => !busy && !importing && setExportOpen(true)} onOpenFaqModal={() => setGuideOpen(true)} totalPhotos={selectedCount} totalDuration={totalDuration} formatLabel={config.width + ' × ' + config.height} busy={busy || importing || purgingCache} purgingCache={purgingCache} onPurgeCache={() => void purgeCache()}
       projectActions={<>
-        <span className="project-save-status" title={saveStatus} aria-label={saveStatus}>{saveStatus === 'Guardado en este navegador' ? 'Guardado' : saveStatus === 'Guardando…' ? 'Guardando…' : 'Sin guardar'}</span>
-        <button className="project-button" aria-label="Nuevo proyecto" title="Nuevo proyecto" disabled={busy || importing || purgingCache} onClick={() => setNewProjectOpen(true)}><Plus aria-hidden="true" /><span className="project-button-label">Nuevo</span></button>
-        <button className="project-button" aria-label="Guardar proyecto JSON" title="Guardar proyecto JSON" disabled={busy || importing || purgingCache} onClick={() => downloadBlob(new Blob([serializeProject(project)],{ type:'application/json' }), (config.name || 'AutoReel') + '.autoreel.json')}><Save aria-hidden="true" /><span className="project-button-label">Guardar</span></button>
+        <span className="project-save-status" title={saveStatus === 'Guardado' ? 'Proyecto guardado en JSON' : 'Cambios sin guardar: tocá Guardar para descargar el JSON'} aria-label={saveStatus}>{saveStatus}</span>
+        <button className="project-button" aria-label="Nuevo proyecto" title="Nuevo proyecto" disabled={busy || purgingCache} onClick={() => setNewProjectOpen(true)}><Plus aria-hidden="true" /><span className="project-button-label">Nuevo</span></button>
+        <button className="project-button" aria-label="Guardar proyecto JSON" title="Guardar proyecto JSON" disabled={busy || importing || purgingCache} onClick={() => { downloadBlob(new Blob([serializeProject(project)],{ type:'application/json' }), (config.name || 'AutoReel') + '.autoreel.json'); markSaved(project); }}><Save aria-hidden="true" /><span className="project-button-label">Guardar</span></button>
         <label className="project-button" title="Abrir proyecto"><FolderOpen aria-hidden="true" /><span className="project-button-label">Abrir</span><input aria-label="Abrir proyecto" type="file" accept=".json" disabled={busy || importing || purgingCache} className="sr-only" onChange={event => void loadProject(event)} /></label>
       </>} />
     <main className="app-main">
       {(message || importing || reconnect > 0 || linkPermissionNeeded) && <div className="app-notices">
         {message && <div role="status" className="app-notice"><p>{message}</p><button aria-label="Cerrar aviso" onClick={() => setMessage('')}>✕</button></div>}
-        {importing && <PreparationProgress title={importProgress ? (reconnect > 0 ? 'Reconectando fotos' : 'Preparando fotos') : 'Preparando archivos locales'} progress={importProgress} />}
+        {importing && <div className="flex flex-col gap-2"><PreparationProgress title={importProgress ? (reconnect > 0 ? 'Reconectando fotos' : 'Preparando fotos') : 'Preparando archivos locales'} progress={importProgress} />
+          <button type="button" className="project-button self-start" onClick={() => cancelImport('Carga cancelada. Podés volver a elegir las fotos o crear un proyecto nuevo.')}>Cancelar carga</button></div>}
         {linkPermissionNeeded && <button type="button" className="project-button" disabled={busy || importing || purgingCache} onClick={() => void renewLocalPermission()}><FolderOpen aria-hidden="true" />Reconectar originales</button>}
         {reconnect > 0 && !importing && <p role="status" className="app-notice text-amber-300">Hay {reconnect} fotos guardadas sin conectar. Volvé a elegir las fotos o su carpeta para recuperar la vista previa.</p>}
       </div>}
