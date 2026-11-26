@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "src/App.tsx": {
-    "mtime": 1791788573.3462698,
-    "seen": 1791789966.9593678,
-    "ast_hash": "ab1542caf8a8ffdcc6d4c370c0d97ec3",
+    "mtime": 1795727892.8010733,
+    "seen": 1795728540.0638325,
+    "ast_hash": "bf05d9971066d890a9ae3be1c76b9fcb",
     "semantic_hash": ""
   },
   "src/components/ClientInputPanel.tsx": {
@@ -657,6 +657,12 @@
     "mtime": 1793373248.885991,
     "seen": 1793373262.2688954,
     "ast_hash": "dd2d7c40a780f8ab96816bd99338e139",
+    "semantic_hash": ""
+  },
+  "package-lock.json": {
+    "mtime": 1791781308.4990485,
+    "seen": 1795728540.0648317,
+    "ast_hash": "011abc62fd89b62531ce705acc5bf45f",
     "semantic_hash": ""
   }
 }

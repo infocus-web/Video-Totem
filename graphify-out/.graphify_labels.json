@@ -1,9 +1,6 @@
 {
   "0": "CLAUDE.md",
   "1": "App.tsx",
-  "2": "VideoPreviewPlayer.tsx",
-  "3": "videoRecorder.ts",
-  "4": "SequenceConfig",
   "5": "index.ts",
   "6": "ref_node_child_process",
   "7": "Optimización de AutoReel Studio",
@@ -13,7 +10,6 @@
   "11": ".fillText",
   "12": "BackgroundAudioEngine",
   "13": "AutoReel Studio",
-  "14": "package.json",
   "15": "smartRotation.ts",
   "16": "ref_node_assert",
   "17": "compilerOptions",
