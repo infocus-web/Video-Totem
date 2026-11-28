@@ -35,7 +35,8 @@ export function decodeProject(raw: string): SavedProject {
   const lightEffect = normalizeLightEffect(data.config.lightEffect); if (lightEffect) config.lightEffect = lightEffect;
   if (data.config.musicTrim !== undefined) config.musicTrim = normalizeMusicTrim(data.config.musicTrim);
   config.aspectRatio = config.width === config.height ? '1:1' : config.width > config.height ? '16:9' : config.height / config.width === 1.25 ? '4:5' : '9:16';
-  if (config.width < config.height && (data.config.outputRotation === 90 || data.config.outputRotation === 270)) config.outputRotation = data.config.outputRotation;
+  // Proyectos guardados sin giro (o con un valor inválido) se abren sin girar, aunque el valor por defecto de proyectos nuevos sea Tótem TV.
+  config.outputRotation = config.width < config.height && (data.config.outputRotation === 90 || data.config.outputRotation === 270) ? data.config.outputRotation : 0;
   config.defaultDuration = clampDuration(Number(data.config.defaultDuration));
   config.musicVolume = Math.max(0, Math.min(1, Number(data.config.musicVolume) || 0));
   if (typeof data.config.musicFingerprint === 'string' && /^[a-f0-9]{64}$/.test(data.config.musicFingerprint)) config.musicFingerprint = data.config.musicFingerprint;
@@ -47,7 +48,7 @@ export function decodeProject(raw: string): SavedProject {
     config.textStyles = Object.fromEntries(TEXT_LAYERS.map(({ key }) => [key, normalizeTextStyle(savedStyles[key], key, config.fontFamily)]));
   }
   if (['blur','black','mirror','gradient'].includes(String(data.config.backgroundStyle))) config.backgroundStyle = data.config.backgroundStyle as SequenceConfig['backgroundStyle'];
-  if (data.config.photoFit === 'cover') config.photoFit = 'cover';
+  config.photoFit = data.config.photoFit === 'cover' ? 'cover' : 'contain';
   if (['chill','upbeat','cinematic','none'].includes(String(data.config.musicTrack))) config.musicTrack = String(data.config.musicTrack);
   if (['single','auto-split-2','auto-split-3','auto-adaptive'].includes(String(data.config.horizontalGrouping))) config.horizontalGrouping = data.config.horizontalGrouping as SequenceConfig['horizontalGrouping'];
   if (transitions.includes(String(data.config.defaultTransition))) config.defaultTransition = data.config.defaultTransition as SequenceConfig['defaultTransition'];

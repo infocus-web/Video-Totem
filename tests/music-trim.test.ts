@@ -9,7 +9,7 @@ import type { PhotoItem, SequenceSlide } from '../src/types/index.ts';
 
 const photos: PhotoItem[] = [0,1,2].map(i => ({ id: String(i), filename: i+'.jpg', number: String(i), fullLocalPath:i+'.jpg', previewUrl:'', width:1920,height:1080,orientation:'horizontal',duration:2,transition:'none',kenBurns:'static' }));
 const slides: SequenceSlide[] = photos.map(p=>({id:p.id,layout:'single',photos:[p],duration:2,transition:'none'}));
-const config = {...DEFAULT_CONFIG,width:1920,height:1080,fps:60,entrance:{...DEFAULT_ENTRANCE,enabled:true,musicEnd:50,beatStart:14,beatTimes:[14.5,15,15.5,16,17,18,19,20]}};
+const config = {...DEFAULT_CONFIG,width:1920,height:1080,fps:60,outputRotation:0 as const,musicTrack:'chill',entrance:{...DEFAULT_ENTRANCE,enabled:true,musicEnd:50,beatStart:14,beatTimes:[14.5,15,15.5,16,17,18,19,20]}};
 
 test('recortar conserva tiempos de canción y acorta el video sin perder golpes o encuadres', () => {
   const trimmed=setMusicTrim(config,{start:10,end:30},50);

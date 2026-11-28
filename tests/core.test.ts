@@ -182,8 +182,15 @@ test('tótem exporta horizontal y mantiene el tamaño vertical de edición', () 
     assert.deepEqual(videoOutput(config), { width: 1920, height: 1080, rotation });
     assert.equal(config.width, 1080); assert.equal(config.height, 1920);
   }
-  assert.deepEqual(videoOutput(DEFAULT_CONFIG), { width: 1080, height: 1920, rotation: 0 });
+  assert.deepEqual(videoOutput(DEFAULT_CONFIG), { width: 1920, height: 1080, rotation: 90 });
+  assert.deepEqual(videoOutput({ ...DEFAULT_CONFIG, outputRotation: 0 }), { width: 1080, height: 1920, rotation: 0 });
   assert.deepEqual(videoOutput({ width: 1920, height: 1080, outputRotation: 90 }), { width: 1920, height: 1080, rotation: 0 });
+});
+
+test('proyectos nuevos arrancan en Tótem TV derecha, Rellenar, 2 en 1, 3.5 s y sin música', () => {
+  assert.equal(DEFAULT_CONFIG.outputRotation, 90); assert.equal(DEFAULT_CONFIG.photoFit, 'cover');
+  assert.equal(DEFAULT_CONFIG.horizontalGrouping, 'auto-split-2'); assert.equal(DEFAULT_CONFIG.defaultDuration, 3.5);
+  assert.equal(DEFAULT_CONFIG.musicTrack, 'none');
 });
 
 test('tótem conserva encuadres, giros individuales, escenas y configuración al guardar', () => {

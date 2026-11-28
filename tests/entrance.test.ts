@@ -11,7 +11,7 @@ import type { PhotoItem, SequenceConfig, SequenceSlide } from '../src/types/inde
 
 const photos: PhotoItem[] = [0,1,2].map(n => ({ id: String(n), number: String(n), filename: n + '.jpg', fullLocalPath: n + '.jpg', previewUrl: 'blob:' + n, width: 1920, height: 1080, orientation: 'horizontal', duration: 1.5, transition: 'none', kenBurns: 'static' }));
 const slides: SequenceSlide[] = photos.map(photo => ({ id: photo.id, layout: 'single', photos: [photo], duration: 1.5, transition: 'none' }));
-const config: SequenceConfig = { ...DEFAULT_CONFIG, width: 1920, height: 1080, aspectRatio: '16:9', fps: 60, entrance: { ...DEFAULT_ENTRANCE, enabled: true, musicEnd: 25, beatStart: 6, beatTimes: [1,2,3,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17,17.5,18,18.5,19,19.5] } };
+const config: SequenceConfig = { ...DEFAULT_CONFIG, width: 1920, height: 1080, aspectRatio: '16:9', fps: 60, outputRotation: 0, musicTrack: 'chill', entrance: { ...DEFAULT_ENTRANCE, enabled: true, musicEnd: 25, beatStart: 6, beatTimes: [1,2,3,6.5,7,7.5,8,8.5,9,9.5,10,10.5,11,11.5,12,12.5,13,13.5,14,14.5,15,15.5,16,16.5,17,17.5,18,18.5,19,19.5] } };
 
 test('cortes usan segundos absolutos de canción y repiten fuentes sin modificar las escenas', () => {
   assert.equal(sequenceDuration(slides, config), 25);
