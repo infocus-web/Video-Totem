@@ -1,17 +1,17 @@
-# Graph Report - Video Totem  (2026-11-26)
+# Graph Report - Video Totem  (2026-11-28)
 
 ## Corpus Check
-- 106 files · ~78,985 words
+- 106 files · ~79,063 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 3, .woff2 1, .tflite 1)
 
 ## Summary
-- 669 nodes · 1545 edges · 67 communities (46 shown, 21 thin omitted)
+- 670 nodes · 1547 edges · 66 communities (46 shown, 20 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 10 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `54ba3095`
+- Built from commit: `146f0d03`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - CLAUDE.md
 - App.tsx
 - react-dom
-- VideoPreviewPlayer.tsx
+- videoRecorder.ts
 - SequenceConfig
 - index.ts
 - ref_node_child_process
@@ -66,7 +66,6 @@
 - TestImage
 - Archivos
 - vite.config.ts
-- beatDetection.ts
 - models/README.md
 - engines
 
@@ -83,33 +82,33 @@
 10. `react` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `FramingDrag` --references--> `PhotoFraming`  [EXTRACTED]
-  src/components/VideoPreviewPlayer.tsx → src/types/index.ts
 - `photo()` --calls--> `localPath()`  [EXTRACTED]
   tests/core.test.ts → src/utils/config.ts
 - `editedProject()` --calls--> `buildSlidesFromPhotos()`  [EXTRACTED]
   tests/core.test.ts → src/utils/photoParser.ts
-- `TimelineView()` --calls--> `sequenceDuration()`  [EXTRACTED]
-  src/components/TimelineView.tsx → src/utils/entrance.ts
-- `App()` --calls--> `ClientInputPanel()`  [EXTRACTED]
-  src/App.tsx → src/components/ClientInputPanel.tsx
+- `SavedProject` --references--> `SequenceConfig`  [EXTRACTED]
+  src/utils/projectStorage.ts → src/types/index.ts
+- `SavedProject` --references--> `SequenceSlide`  [EXTRACTED]
+  src/utils/projectStorage.ts → src/types/index.ts
+- `decodeProject()` --calls--> `normalizeTextStyle()`  [EXTRACTED]
+  src/utils/projectStorage.ts → src/utils/textOverlay.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (67 total, 21 thin omitted)
+## Communities (66 total, 20 thin omitted)
 
 ### Community 1 - "App.tsx"
-Cohesion: 0.07
-Nodes (79): App(), DeferredDialog(), ExportModal, FaqGuideModal, initialProject(), PremiereInspectorModal, TimelineView, withTimeout() (+71 more)
+Cohesion: 0.06
+Nodes (74): App(), DeferredDialog(), ExportModal, FaqGuideModal, initialProject(), PremiereInspectorModal, TimelineView, withTimeout() (+66 more)
 
-### Community 3 - "VideoPreviewPlayer.tsx"
-Cohesion: 0.08
-Nodes (47): ExportModal(), FramingDrag, PreviewHandle, VideoPreviewPlayer, EntranceConfig, MusicTrim, audioEngine, clearRendererCache() (+39 more)
+### Community 3 - "videoRecorder.ts"
+Cohesion: 0.13
+Nodes (24): ExportModal(), downloadBlob(), supportsFrameEncoding(), escapeXml(), fileUrl(), generatePremiereXml(), RecordingImages, createRecordingSource() (+16 more)
 
 ### Community 4 - "SequenceConfig"
-Cohesion: 0.12
-Nodes (33): lucide-react, react, ClientInputPanel(), EditorSection(), LayoutGlyph(), modes, presetCaptions, presetIcons (+25 more)
+Cohesion: 0.08
+Nodes (55): lucide-react, react, ClientInputPanel(), EditorSection(), LayoutGlyph(), modes, presetCaptions, presetIcons (+47 more)
 
 ### Community 5 - "index.ts"
 Cohesion: 0.32
@@ -136,8 +135,8 @@ Cohesion: 0.11
 Nodes (18): App de Windows (.exe), AutoReel Studio, Desplegar en Vercel, Ejecutar localmente, Entrada de quince y clips, Estructura y cambios, Exportación de video, Flujo de uso (+10 more)
 
 ### Community 14 - "package.json"
-Cohesion: 0.13
-Nodes (14): author, description, main, name, private, type, version, electron-builder (+6 more)
+Cohesion: 0.12
+Nodes (15): author, description, main, name, private, type, version, electron-builder (+7 more)
 
 ### Community 15 - "smartRotation.ts"
 Cohesion: 0.21
@@ -165,7 +164,7 @@ Nodes (12): Alcance, Cargar solamente la selección, Controles visuales, Diseño
 
 ### Community 21 - "src/utils/canvasRenderer.ts"
 Cohesion: 0.07
-Nodes (45): mediabunny, positions, TextOverlayControls(), TextSizeInput(), OverlayTextKey, OverlayTextStyle, context2d(), createRenderCanvas() (+37 more)
+Nodes (51): Props, FramingDrag, Props, VideoPreviewPlayer, PhotoFraming, SequenceSlide, clearRendererCache(), context2d() (+43 more)
 
 ### Community 22 - "ref_node_path"
 Cohesion: 0.18
@@ -286,22 +285,22 @@ Nodes (3): @tailwindcss/vite, vite, @vitejs/plugin-react
 ## Knowledge Gaps
 - **6 isolated node(s):** `electron-builder`, `tailwindcss`, `@types/node`, `@types/react`, `@types/react-dom` (+1 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 321 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **21 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **20 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `react` connect `SequenceConfig` to `App.tsx`, `VideoPreviewPlayer.tsx`, `index.ts`, `package.json`, `src/utils/canvasRenderer.ts`?**
+- **Why does `react` connect `SequenceConfig` to `App.tsx`, `videoRecorder.ts`, `index.ts`, `package.json`, `src/utils/canvasRenderer.ts`?**
   _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **What connects `electron-builder`, `tailwindcss`, `@types/node` to the rest of the system?**
   _6 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `App.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.06575963718820861 - nodes in this community are weakly interconnected._
-- **Why does `lucide-react` connect `SequenceConfig` to `App.tsx`, `VideoPreviewPlayer.tsx`, `src/utils/canvasRenderer.ts`, `package.json`?**
+  _Cohesion score 0.06472564389697648 - nodes in this community are weakly interconnected._
+- **Why does `lucide-react` connect `SequenceConfig` to `App.tsx`, `src/utils/canvasRenderer.ts`, `package.json`?**
   _High betweenness centrality (0.035) - this node is a cross-community bridge._
-- **Should `VideoPreviewPlayer.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07971014492753623 - nodes in this community are weakly interconnected._
-- **Why does `BackgroundAudioEngine` connect `BackgroundAudioEngine` to `VideoPreviewPlayer.tsx`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Should `videoRecorder.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.1253968253968254 - nodes in this community are weakly interconnected._
 - **Should `SequenceConfig` be split into smaller, more focused modules?**
-  _Cohesion score 0.12403100775193798 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08354646206308611 - nodes in this community are weakly interconnected._
+- **Should `AutoReel Studio` be split into smaller, more focused modules?**
+  _Cohesion score 0.1111111111111111 - nodes in this community are weakly interconnected._
